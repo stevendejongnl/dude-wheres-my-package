@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v1.76.1 (2026-12-22)
+
+### Bug Fixes
+
+- Ignore reported sync failures of server-synced accounts
+  ([`ee1bb10`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/ee1bb1089c1cc5d41dd951d5903c8e44b0526358))
+
+- Use a browser-synced account in the sync failure route test
+  ([`7cab8f7`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/7cab8f75539757b46dd96c919cecfbd5fe9b2e7b))
+
+
 ## v1.76.0 (2026-12-22)
 
 ### Features
