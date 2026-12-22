@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.74.3 (2026-12-22)
+
+### Bug Fixes
+
+- Show an announced PostNL parcel as pre-transit instead of unknown
+  ([`233f0a2`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/233f0a23dbd4874c55ed488675c8dcd0b653ad96))
+
+
 ## v1.74.2 (2026-12-22)
 
 ### Bug Fixes
