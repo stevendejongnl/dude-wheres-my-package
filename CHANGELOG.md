@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.76.2 (2026-12-22)
+
+### Bug Fixes
+
+- Skip the server-side lookup for DPD account parcels only
+  ([`00addc8`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/00addc85a3da7d14e30aa65fbd720be50aaf5efd))
+
+
 ## v1.76.1 (2026-12-22)
 
 ### Bug Fixes
