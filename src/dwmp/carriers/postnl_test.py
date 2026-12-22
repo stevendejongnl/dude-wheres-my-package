@@ -23,6 +23,11 @@ def test_parse_status_in_transit():
     assert _parse_status("Onderweg naar bestemming") == TrackingStatus.IN_TRANSIT
 
 
+def test_parse_status_announced_but_not_received():
+    text = "Pakket is nog niet door PostNL ontvangen of verwerkt"
+    assert _parse_status(text) == TrackingStatus.PRE_TRANSIT
+
+
 def test_parse_status_out_for_delivery():
     assert _parse_status("Bezorger is onderweg") == TrackingStatus.OUT_FOR_DELIVERY
 
