@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.76.0 (2026-12-22)
+
+### Features
+
+- Show extension sync failures on the account and keep Kasm up to date
+  ([`ca572c2`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/ca572c2ed120c6b55082d43f6f90198b3f385379))
+
+
 ## v1.75.0 (2026-12-22)
 
 ### Features
