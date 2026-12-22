@@ -152,6 +152,7 @@ class PackageScheduler:
             p for p in packages
             if not _refreshed_since(p.get("last_refreshed_at"), cycle_start)
             and not _should_skip(p)
+            and self._service.has_public_track(p)
         ]
         skipped = sum(1 for p in packages if _should_skip(p))
         logger.info(

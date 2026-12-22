@@ -712,23 +712,6 @@ class PackageRepository:
         row = await cursor.fetchone()
         return row is not None and row[0] == status
 
-    async def has_unrecovered_cloudflare_alert(self, carrier: str) -> bool:
-        """``True`` when the latest notification for *carrier* is a Cloudflare
-        challenge and no account of that carrier has synced since."""
-        cursor = await self.db.execute(
-            """SELECT new_status = 'cloudflare_challenge' AND NOT EXISTS (
-                   SELECT 1 FROM accounts
-                   WHERE accounts.carrier = notifications.carrier
-                     AND accounts.last_synced > notifications.created_at
-               )
-               FROM notifications
-               WHERE carrier = ?
-               ORDER BY created_at DESC LIMIT 1""",
-            (carrier,),
-        )
-        row = await cursor.fetchone()
-        return row is not None and bool(row[0])
-
     async def has_alert_since(self, carrier: str, status: str, since: str) -> bool:
         """``True`` when *carrier* got a *status* notification after *since*."""
         cursor = await self.db.execute(

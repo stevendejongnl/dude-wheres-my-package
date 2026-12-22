@@ -591,3 +591,17 @@ async def test_push_unsubscribe(push_client: AsyncClient):
     assert response.status_code == 204
 
 
+
+
+async def test_sync_failure_shows_on_the_account(client: AsyncClient, repo):
+    account_id = await repo.add_account("postnl", "browser_payload", tokens={})
+
+    response = await client.post(
+        f"/api/v1/accounts/{account_id}/sync-failure", json={"error": "Login failed"},
+    )
+
+    assert response.status_code == 204
+    account = await repo.get_account(account_id)
+    assert (account["status"], account["status_message"]) == ("error", "Login failed")
+    missing = await client.post("/api/v1/accounts/999/sync-failure", json={"error": "x"})
+    assert missing.status_code == 404

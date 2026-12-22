@@ -25,6 +25,7 @@ globalThis.chrome = {
 
 const {
   browserPayload,
+  reportSyncFailure,
   getConfig,
   saveConfig,
   clearConfig,
@@ -152,5 +153,19 @@ describe("healthCheck", () => {
 
     await healthCheck("https://dwmp.test/");
     expect(globalThis.fetch).toHaveBeenCalledWith("https://dwmp.test/health");
+  });
+});
+
+describe("reportSyncFailure", () => {
+  it("posts the error to the account", async () => {
+    await saveConfig("https://dwmp.test", "tok");
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+
+    const result = await reportSyncFailure(19, "Login failed");
+
+    expect(result.ok).toBe(true);
+    const [url, options] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe("https://dwmp.test/api/v1/accounts/19/sync-failure");
+    expect(JSON.parse(options.body)).toEqual({ error: "Login failed" });
   });
 });

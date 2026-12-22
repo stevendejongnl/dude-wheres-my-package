@@ -16,13 +16,19 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import UTC, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 
 logger = logging.getLogger(__name__)
 
 _HTTP_TIMEOUT = 10.0
+_TIMEZONE = ZoneInfo("Europe/Amsterdam")
+
+
+def _timestamp() -> str:
+    return datetime.now(_TIMEZONE).strftime("%Y-%m-%d %H:%M:%S %Z")
 
 
 def _escape_html(text: str) -> str:
@@ -50,7 +56,7 @@ class TelegramNotifier:
 
     async def send_startup(self, version: str) -> None:
         """Pod came online — a new deploy just rolled or a pod restarted."""
-        timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        timestamp = _timestamp()
         message = (
             "<b>🚀 DWMP started</b>\n\n"
             f"<b>Version:</b> {_escape_html(version)}\n"
@@ -62,7 +68,7 @@ class TelegramNotifier:
 
     async def send_shutdown(self, version: str, reason: str = "graceful") -> None:
         """Pod is terminating (SIGTERM). Best-effort — may not flight out on SIGKILL/OOM."""
-        timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        timestamp = _timestamp()
         message = (
             "<b>🔻 DWMP shutdown</b>\n\n"
             f"<b>Reason:</b> {_escape_html(reason)}\n"
@@ -75,7 +81,7 @@ class TelegramNotifier:
 
     async def send_crash(self, error: BaseException, version: str) -> None:
         """Unhandled exception hit the lifespan context — pod is about to die."""
-        timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        timestamp = _timestamp()
         error_type = type(error).__name__
         error_message = _escape_html(str(error)[:500])
         message = (
@@ -92,7 +98,7 @@ class TelegramNotifier:
     async def send_cloudflare_challenge(self, carrier: str) -> None:
         """Extension hit a Cloudflare challenge; it runs headless in Kasm so
         the in-browser popup is never seen — Telegram is the visible channel."""
-        timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        timestamp = _timestamp()
         message = (
             "<b>🤖 Cloudflare challenge</b>\n\n"
             f"<b>Carrier:</b> {_escape_html(carrier.upper())}\n"
@@ -108,6 +114,16 @@ class TelegramNotifier:
             f"<b>Carrier:</b> {_escape_html(carrier.upper())}\n"
             f"No successful sync for more than {hours} hours. "
             "Check the login in the extension logs."
+        )
+        await self._send(message)
+
+    async def send_sync_failure(self, carrier: str, error: str) -> None:
+        """The extension failed to sync a carrier twice in a row."""
+        message = (
+            "<b>⚠️ Sync is failing</b>\n\n"
+            f"<b>Carrier:</b> {_escape_html(carrier.upper())}\n"
+            f"<b>Error:</b> {_escape_html(error[:500])}\n"
+            f"<b>Timestamp:</b> {_timestamp()}"
         )
         await self._send(message)
 

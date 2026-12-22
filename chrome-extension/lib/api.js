@@ -138,6 +138,12 @@ export function alertCloudflare(carrier) {
   return apiCall("POST", "/api/v1/alerts/cloudflare", { carrier });
 }
 
+export function reportSyncFailure(accountId, error) {
+  return apiCall("POST", `/api/v1/accounts/${accountId}/sync-failure`, {
+    error: error || "Sync failed",
+  });
+}
+
 // ── Self-update check ──────────────────────────────────────────────
 
 export async function checkForUpdate() {

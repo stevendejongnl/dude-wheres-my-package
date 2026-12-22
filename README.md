@@ -86,6 +86,9 @@ the parcels page with Cloudflare. Every server-side workaround we tried
 Cloudflare binds `cf_clearance` to the TLS fingerprint of the issuing browser,
 so cookies captured elsewhere don't replay from the DWMP pod's IP.
 
+A failed sync shows as `error` on the account. After two failures in a row you
+get one alert.
+
 The extension waits up to 3 minutes for a Cloudflare check to clear. You get an
 alert only when it does not, and at most once until the next successful sync.
 

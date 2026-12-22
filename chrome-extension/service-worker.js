@@ -1,6 +1,7 @@
 import {
   addPackage,
   alertCloudflare,
+  reportSyncFailure,
   browserPush,
   browserPayload,
   checkForUpdate,
@@ -464,7 +465,9 @@ async function syncCarrierViaTab(account, opts = {}) {
       await chrome.tabs.update(tabId, { active: true });
       const closeTabAfterChallenge = shouldCloseTab;
       shouldCloseTab = false;
-      await storeSyncResult(account.id, false, "Cloudflare challenge — solve in the tab to continue");
+      await storeSyncResult(account.id, false, "Cloudflare challenge — solve in the tab to continue", 0, {
+        pending: true,
+      });
 
       const solved = await waitForChallenge({
         waitForSolve: () => waitForCloudflareSolve(tabId, 3 * 60 * 1000),
@@ -1480,7 +1483,10 @@ function waitForTabNavigation(tabId, timeout) {
   });
 }
 
-async function storeSyncResult(accountId, ok, error, count) {
+// `pending` marks a state that is not final yet, so it is not reported.
+async function storeSyncResult(accountId, ok, error, count, { pending = false } = {}) {
+  // Best effort: apiCall resolves on errors, and a sync never waits for this.
+  if (!ok && !pending) reportSyncFailure(accountId, error).catch(() => {});
   log.info("sync-result", `Account ${accountId}: ${ok ? "ok" : "failed"}`, {
     accountId,
     ok,

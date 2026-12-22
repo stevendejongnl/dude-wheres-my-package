@@ -108,14 +108,19 @@ class TrackingService:
     async def notify_cloudflare_challenge(self, carrier: str) -> bool:
         """Create a notification when a sync is blocked by a Cloudflare challenge.
 
-        Suppressed while the most recent notification for this carrier is
-        already a cloudflare_challenge and no account of the carrier has synced
-        successfully since.
+        Alerts once until an account of the carrier syncs successfully again.
         The HA integration turns the notification into a
         ``dwmp_package_status_changed`` event for automations.
         Returns ``True`` when a notification was actually created.
         """
-        if await self._repository.has_unrecovered_cloudflare_alert(carrier):
+        synced = [
+            account["last_synced"] or ""
+            for account in await self._repository.list_accounts()
+            if account["carrier"] == carrier
+        ]
+        if await self._repository.has_alert_since(
+            carrier, "cloudflare_challenge", max(synced, default=""),
+        ):
             return False
         await self._repository.add_notification(
             package_id=None,
@@ -159,6 +164,49 @@ class TrackingService:
                 await self._notifier.send_all(f"{carrier.upper()} sync", description, "/")
             alerted.append(account)
         return alerted
+
+    async def report_sync_failure(self, account_id: int, error: str) -> bool:
+        """Record a failed sync reported by the browser extension.
+
+        The account shows the error until its next successful sync. A second
+        failure in a row creates the sync_stale notification, so the 6-hour
+        check does not alert again for the same outage. Returns ``True`` when
+        that notification was created.
+        """
+        account = await self._repository.get_account(account_id)
+        if account is None:
+            raise ValueError(f"Account {account_id} not found")
+        repeated = account["status"] == AccountStatus.ERROR
+        await self._repository.update_account_status(
+            account_id, AccountStatus.ERROR, error,
+        )
+        if not repeated:
+            return False
+        last_success = account["last_synced"] or account["created_at"]
+        carrier = account["carrier"]
+        if await self._repository.has_alert_since(carrier, "sync_stale", last_success):
+            return False
+        await self._repository.add_notification(
+            package_id=None,
+            old_status="connected",
+            new_status="sync_stale",
+            tracking_number="Account",
+            carrier=carrier,
+            description=error,
+        )
+        if self._notifier:
+            await self._notifier.send_all(f"{carrier.upper()} sync", error, "/")
+        return True
+
+    def has_public_track(self, package: dict) -> bool:
+        """``False`` for parcels of a browser-push account: the extension
+        updates them, and the carrier blocks the server-side lookup."""
+        carrier = self._carriers.get(package["carrier"])
+        return not (
+            package.get("account_id")
+            and carrier is not None
+            and carrier.auth_type == AuthType.BROWSER_PUSH
+        )
 
     # --- Account management ---
 
@@ -676,9 +724,6 @@ class TrackingService:
                 "Skipping server-side sync for %s account %d — "
                 "browser-driven carriers sync via the Chrome extension.",
                 account["carrier"], account_id,
-            )
-            await self._repository.update_account_status(
-                account_id, AccountStatus.CONNECTED
             )
             return []
 

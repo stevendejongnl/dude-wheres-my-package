@@ -263,6 +263,7 @@ async def test_poll_does_not_duplicate_auth_failure_notification(repo):
 async def test_cloudflare_challenge_notification_deduped(repo):
     """Repeated Cloudflare challenges create only one notification until cleared."""
     service = TrackingService(repository=repo, carriers={})
+    account_id = await repo.add_account("dpd", "browser_push", tokens={})
 
     assert await service.notify_cloudflare_challenge("dpd") is True
     assert await service.notify_cloudflare_challenge("dpd") is False
@@ -270,12 +271,8 @@ async def test_cloudflare_challenge_notification_deduped(repo):
     assert len(notifications) == 1
     assert notifications[0]["new_status"] == "cloudflare_challenge"
 
-    # A successful sync (status-change notification) clears the streak
-    pkg_id = await repo.add_package(tracking_number="PKG1", carrier="dpd")
-    await repo.add_notification(
-        package_id=pkg_id, old_status="unknown", new_status="in_transit",
-        tracking_number="PKG1", carrier="dpd",
-    )
+    # A successful sync clears the streak
+    await repo.update_account_last_synced(account_id)
     assert await service.notify_cloudflare_challenge("dpd") is True
 
 
@@ -574,4 +571,28 @@ async def test_alert_stale_syncs_sends_one_message_per_stale_account(tmp_path):
     await scheduler._alert_stale_syncs()
 
     assert notifier.stale_carriers == ["stub"]
+    await repo.close()
+
+
+class BlockedCarrier(StubCarrier):
+    auth_type = AuthType.BROWSER_PUSH
+
+
+async def test_poll_skips_public_track_for_browser_push_account_packages(tmp_path):
+    repo = PackageRepository(db_path=tmp_path / "test.db")
+    await repo.init()
+    account_id = await repo.add_account("stub", "browser_push", tokens={})
+    await repo.add_package(
+        tracking_number="FROM-BROWSER", carrier="stub",
+        source="account", account_id=account_id,
+    )
+    await repo.add_package(tracking_number="BY-HAND", carrier="stub", source="manual")
+    carrier = BlockedCarrier()
+    scheduler = PackageScheduler(
+        TrackingService(repository=repo, carriers={"stub": carrier}),
+    )
+
+    await scheduler._poll_all()
+
+    assert carrier.track_count == 1
     await repo.close()

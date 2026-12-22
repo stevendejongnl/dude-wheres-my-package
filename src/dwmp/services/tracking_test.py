@@ -855,3 +855,47 @@ async def test_stale_sync_alerts_once_until_the_next_successful_sync(
 
     assert await alerts(5) == []
     assert await alerts(7) == ["postnl"]
+
+
+async def test_reported_sync_failure_shows_on_account_and_alerts_on_the_second(
+    service: TrackingService, repo,
+):
+    account_id = await repo.add_account("postnl", "browser_payload", tokens={})
+
+    assert await service.report_sync_failure(account_id, "Login failed") is False
+    account = await repo.get_account(account_id)
+    assert (account["status"], account["status_message"]) == ("error", "Login failed")
+
+    assert await service.report_sync_failure(account_id, "Login failed") is True
+    assert await service.report_sync_failure(account_id, "Login failed") is False
+    stale = await service.notify_stale_syncs(
+        max_age_hours=6, now=datetime.now(UTC) + timedelta(hours=7),
+    )
+    assert stale == []
+
+
+async def test_server_poll_keeps_the_failure_of_a_browser_account(repo):
+    service = TrackingService(repository=repo, carriers={"dpd": BrowserPushStub()})
+    account_id = await repo.add_account("dpd", "browser_push", tokens={})
+    await service.report_sync_failure(account_id, "Login failed")
+
+    await service.sync_account(account_id)
+
+    assert (await repo.get_account(account_id))["status"] == "error"
+
+
+async def test_cloudflare_alert_stays_quiet_after_a_stale_sync_alert(
+    service: TrackingService, repo,
+):
+    await repo.add_account("dpd", "browser_push", tokens={})
+    assert await service.notify_cloudflare_challenge("dpd") is True
+    await service.notify_stale_syncs(
+        max_age_hours=6, now=datetime.now(UTC) + timedelta(hours=7),
+    )
+
+    assert await service.notify_cloudflare_challenge("dpd") is False
+
+
+class BrowserPushStub(StubCarrier):
+    name = "dpd"
+    auth_type = AuthType.BROWSER_PUSH

@@ -52,6 +52,10 @@ class AuthTokenRequest(BaseModel):
     password: str
 
 
+class SyncFailureRequest(BaseModel):
+    error: str
+
+
 class CloudflareAlertRequest(BaseModel):
     carrier: str
 
@@ -361,6 +365,23 @@ async def browser_payload(
         raise HTTPException(status_code=502, detail=exc.message)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/accounts/{account_id}/sync-failure", status_code=204)
+async def sync_failure(
+    account_id: int,
+    body: SyncFailureRequest,
+    service: TrackingService = Depends(get_tracking_service),
+) -> Response:
+    """The extension could not sync this account."""
+    try:
+        alert = await service.report_sync_failure(account_id, body.error)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    if alert:
+        account = await service.get_account(account_id)
+        await TelegramNotifier().send_sync_failure(account["carrier"], body.error)
+    return Response(status_code=204)
 
 
 # --- Package endpoints ---
