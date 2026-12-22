@@ -594,7 +594,7 @@ async def test_push_unsubscribe(push_client: AsyncClient):
 
 
 async def test_sync_failure_shows_on_the_account(client: AsyncClient, repo):
-    account_id = await repo.add_account("postnl", "browser_payload", tokens={})
+    account_id = await repo.add_account("amazon", "browser_push", tokens={})
 
     response = await client.post(
         f"/api/v1/accounts/{account_id}/sync-failure", json={"error": "Login failed"},
