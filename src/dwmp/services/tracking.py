@@ -176,6 +176,12 @@ class TrackingService:
         account = await self._repository.get_account(account_id)
         if account is None:
             raise ValueError(f"Account {account_id} not found")
+        adapter = self._carriers.get(account["carrier"])
+        # The server syncs these itself, so the extension has no say in them.
+        if adapter is not None and adapter.auth_type not in (
+            AuthType.BROWSER_PUSH, AuthType.BROWSER_PAYLOAD,
+        ):
+            return False
         repeated = account["status"] == AccountStatus.ERROR
         await self._repository.update_account_status(
             account_id, AccountStatus.ERROR, error,

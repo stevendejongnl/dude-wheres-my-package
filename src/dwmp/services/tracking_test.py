@@ -899,3 +899,14 @@ async def test_cloudflare_alert_stays_quiet_after_a_stale_sync_alert(
 class BrowserPushStub(StubCarrier):
     name = "dpd"
     auth_type = AuthType.BROWSER_PUSH
+
+
+async def test_reported_failure_of_a_server_synced_account_is_ignored(
+    service: TrackingService, repo,
+):
+    account_id = await repo.add_account("stub", "credentials", tokens={})
+
+    for _ in range(2):
+        assert await service.report_sync_failure(account_id, "No sync URL") is False
+
+    assert (await repo.get_account(account_id))["status"] == "connected"

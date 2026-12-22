@@ -1,6 +1,6 @@
 import json
 
-from update import APP_ID, update
+from update import APP_ID, apply_update, update
 
 MANIFEST = f"""<?xml version="1.0" encoding="UTF-8"?>
 <gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">
@@ -24,3 +24,18 @@ def test_update_downloads_each_version_once(tmp_path):
     assert preference["external_version"] == "1.2.3"
     assert open(preference["external_crx"], "rb").read() == b"crx"
     assert fetched.count("https://example.test/dwmp.crx") == 1
+
+
+def test_apply_update_restarts_only_after_a_new_version(tmp_path):
+    restarts = []
+
+    def fetch(url: str) -> bytes:
+        return b"crx" if url.endswith(".crx") else MANIFEST
+
+    for _ in range(2):
+        apply_update(
+            fetch, tmp_path / "crx", tmp_path / "json",
+            restart=lambda: restarts.append("restart"),
+        )
+
+    assert restarts == ["restart"]

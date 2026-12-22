@@ -8,6 +8,7 @@ settings stay.
 """
 
 import json
+import subprocess
 import sys
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -51,9 +52,29 @@ def update(
     return version
 
 
+def apply_update(
+    fetch: Callable[[str], bytes],
+    crx_directory: Path,
+    preference_directory: Path,
+    restart: Callable[[], None] | None = None,
+) -> str | None:
+    """Update, then call ``restart`` when a new version was registered."""
+    version = update(fetch, crx_directory, preference_directory)
+    if version and restart:
+        restart()
+    return version
+
+
+def restart_browser() -> None:
+    subprocess.run(["systemctl", "restart", "kasmvnc@chromium"], check=True)
+
+
 if __name__ == "__main__":
     try:
-        version = update(download, CRX_DIRECTORY, PREFERENCE_DIRECTORY)
+        version = apply_update(
+            download, CRX_DIRECTORY, PREFERENCE_DIRECTORY,
+            restart=restart_browser if "--restart" in sys.argv else None,
+        )
         print(f"DWMP extension: {version or 'already current'}")
     except Exception as error:  # the browser must start without an update
         print(f"DWMP extension update failed: {error}", file=sys.stderr)

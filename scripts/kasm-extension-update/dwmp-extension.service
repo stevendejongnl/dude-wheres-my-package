@@ -1,0 +1,6 @@
+[Unit]
+Description=Install a new DWMP extension release and restart the browser
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/dwmp-extension/update.py --restart
