@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.74.2 (2026-12-22)
+
+### Bug Fixes
+
+- Log in on PostNL's new Auth0 login page
+  ([`4d0414e`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/4d0414ef09450bcb930440cc1c18c117985c3f11))
+
+
 ## v1.74.1 (2026-12-22)
 
 ### Bug Fixes
