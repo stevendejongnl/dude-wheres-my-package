@@ -1,10 +1,12 @@
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from dwmp.carriers.base import CarrierAuthError, CarrierTransientError
+from dwmp.services.telegram_notifier import TelegramNotifier
 from dwmp.services.tracking import TrackingService
 
 logger = logging.getLogger(__name__)
@@ -14,6 +16,8 @@ DEFAULT_INTERVAL_MINUTES = 30
 # Garbage-collector defaults (overridable per-deploy via env in app.py).
 DEFAULT_GC_STALE_UNKNOWN_DAYS = 14
 DEFAULT_GC_DELIVERED_DAYS = 180
+
+DEFAULT_SYNC_STALE_HOURS = 6
 
 
 class PackageScheduler:
@@ -25,12 +29,18 @@ class PackageScheduler:
         gc_enabled: bool = True,
         gc_stale_unknown_days: int = DEFAULT_GC_STALE_UNKNOWN_DAYS,
         gc_delivered_days: int = DEFAULT_GC_DELIVERED_DAYS,
+        alert_notifier: TelegramNotifier | None = None,
+        sync_stale_hours: int = DEFAULT_SYNC_STALE_HOURS,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._service = tracking_service
         self._interval = interval_minutes
         self._gc_enabled = gc_enabled
         self._gc_stale_unknown_days = gc_stale_unknown_days
         self._gc_delivered_days = gc_delivered_days
+        self._alert_notifier = alert_notifier
+        self._sync_stale_hours = sync_stale_hours
+        self._clock = clock
         self._scheduler = AsyncIOScheduler()
 
     def start(self) -> None:
@@ -54,6 +64,14 @@ class PackageScheduler:
                 "interval",
                 hours=24,
                 id="collect_garbage",
+                replace_existing=True,
+            )
+        if self._sync_stale_hours > 0:
+            self._scheduler.add_job(
+                self._alert_stale_syncs,
+                "interval",
+                hours=1,
+                id="alert_stale_syncs",
                 replace_existing=True,
             )
         self._scheduler.start()
@@ -154,6 +172,21 @@ class PackageScheduler:
         deleted = await self._service.delete_old_notifications(days=30)
         if deleted:
             logger.info("Cleaned up %d old notifications", deleted)
+
+    async def _alert_stale_syncs(self) -> None:
+        """Once per hour, alert for accounts that stopped syncing."""
+        stale = await self._service.notify_stale_syncs(
+            self._sync_stale_hours, now=self._clock(),
+        )
+        for account in stale:
+            logger.warning(
+                "Account %s (%s) has not synced for %d hours",
+                account["id"], account["carrier"], self._sync_stale_hours,
+            )
+            if self._alert_notifier:
+                await self._alert_notifier.send_sync_stale(
+                    account["carrier"], self._sync_stale_hours,
+                )
 
     async def _collect_garbage(self) -> None:
         """Once per day, delete packages not worth keeping: account- or

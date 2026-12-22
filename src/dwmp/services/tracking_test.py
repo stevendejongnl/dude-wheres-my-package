@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -835,3 +835,23 @@ async def test_cloudflare_alert_repeats_only_after_a_successful_sync(
 
     assert await service.notify_cloudflare_challenge("dpd") is True
     assert await service.notify_cloudflare_challenge("dpd") is False
+
+
+async def test_stale_sync_alerts_once_until_the_next_successful_sync(
+    service: TrackingService, repo,
+):
+    account_id = await repo.add_account("postnl", "browser_payload", tokens={})
+
+    async def alerts(hours_later: int) -> list[str]:
+        now = datetime.now(UTC) + timedelta(hours=hours_later)
+        stale = await service.notify_stale_syncs(max_age_hours=6, now=now)
+        return [account["carrier"] for account in stale]
+
+    assert await alerts(5) == []
+    assert await alerts(7) == ["postnl"]
+    assert await alerts(8) == []
+
+    await repo.update_account_last_synced(account_id)
+
+    assert await alerts(5) == []
+    assert await alerts(7) == ["postnl"]

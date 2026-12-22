@@ -548,3 +548,30 @@ async def test_gc_job_registered_only_when_enabled(repo):
         assert off._scheduler.get_job("collect_garbage") is None
     finally:
         off.stop()
+
+
+class RecordingNotifier:
+    def __init__(self) -> None:
+        self.stale_carriers: list[str] = []
+
+    async def send_sync_stale(self, carrier: str, hours: int) -> None:
+        self.stale_carriers.append(carrier)
+
+
+async def test_alert_stale_syncs_sends_one_message_per_stale_account(tmp_path):
+    repo = PackageRepository(db_path=tmp_path / "test.db")
+    await repo.init()
+    await repo.add_account("stub", "credentials", tokens={})
+    notifier = RecordingNotifier()
+    scheduler = PackageScheduler(
+        TrackingService(repository=repo, carriers={"stub": StubCarrier()}),
+        alert_notifier=notifier,
+        sync_stale_hours=6,
+        clock=lambda: datetime.now(UTC) + timedelta(hours=7),
+    )
+
+    await scheduler._alert_stale_syncs()
+    await scheduler._alert_stale_syncs()
+
+    assert notifier.stale_carriers == ["stub"]
+    await repo.close()

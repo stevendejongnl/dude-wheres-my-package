@@ -2,7 +2,7 @@ import json
 import logging
 import re
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from dwmp.carriers.base import (
     AccountStatus,
@@ -126,6 +126,39 @@ class TrackingService:
             description="Sync blocked by a Cloudflare check that did not clear.",
         )
         return True
+
+    async def notify_stale_syncs(
+        self, max_age_hours: int, now: datetime | None = None,
+    ) -> list[dict]:
+        """Notify for accounts without a successful sync for *max_age_hours*.
+
+        Watching the last success catches every kind of failure: a changed
+        login page, a dead extension or a browser that is not running.
+        Alerts once per account until it syncs again. Returns the accounts
+        that got a new notification.
+        """
+        cutoff = (now or datetime.now(UTC)) - timedelta(hours=max_age_hours)
+        alerted = []
+        for account in await self._repository.list_accounts():
+            last_success = account["last_synced"] or account["created_at"]
+            carrier = account["carrier"]
+            if datetime.fromisoformat(last_success) >= cutoff:
+                continue
+            if await self._repository.has_alert_since(carrier, "sync_stale", last_success):
+                continue
+            description = f"No successful sync for more than {max_age_hours} hours."
+            await self._repository.add_notification(
+                package_id=None,
+                old_status="connected",
+                new_status="sync_stale",
+                tracking_number="Account",
+                carrier=carrier,
+                description=description,
+            )
+            if self._notifier:
+                await self._notifier.send_all(f"{carrier.upper()} sync", description, "/")
+            alerted.append(account)
+        return alerted
 
     # --- Account management ---
 

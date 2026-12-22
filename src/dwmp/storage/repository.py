@@ -729,6 +729,16 @@ class PackageRepository:
         row = await cursor.fetchone()
         return row is not None and bool(row[0])
 
+    async def has_alert_since(self, carrier: str, status: str, since: str) -> bool:
+        """``True`` when *carrier* got a *status* notification after *since*."""
+        cursor = await self.db.execute(
+            """SELECT 1 FROM notifications
+               WHERE carrier = ? AND new_status = ? AND created_at > ?
+               LIMIT 1""",
+            (carrier, status, since),
+        )
+        return await cursor.fetchone() is not None
+
     async def add_notification(
         self,
         package_id: int | None,

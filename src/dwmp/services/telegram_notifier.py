@@ -101,6 +101,16 @@ class TelegramNotifier:
         )
         await self._send(message)
 
+    async def send_sync_stale(self, carrier: str, hours: int) -> None:
+        """A carrier account stopped syncing — usually a failing login."""
+        message = (
+            "<b>⚠️ Sync is failing</b>\n\n"
+            f"<b>Carrier:</b> {_escape_html(carrier.upper())}\n"
+            f"No successful sync for more than {hours} hours. "
+            "Check the login in the extension logs."
+        )
+        await self._send(message)
+
     async def _send(self, message: str, *, disable_notification: bool = False) -> None:
         # disable_notification: Apprise's generic /notify API has no
         # per-call silent-delivery flag, so this is currently a no-op —

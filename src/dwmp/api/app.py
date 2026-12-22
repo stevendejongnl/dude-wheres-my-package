@@ -70,6 +70,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         not in ("false", "0", "no"),
         gc_stale_unknown_days=int(os.environ.get("GC_STALE_UNKNOWN_DAYS", "14")),
         gc_delivered_days=int(os.environ.get("GC_DELIVERED_DAYS", "180")),
+        alert_notifier=TelegramNotifier(),
+        sync_stale_hours=int(os.environ.get("SYNC_STALE_HOURS", "6")),
     )
     scheduler.start()
 
