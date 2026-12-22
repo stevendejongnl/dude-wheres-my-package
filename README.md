@@ -35,38 +35,15 @@ uses push-based approval.
 
 ### PostNL
 
-**Auth type:** `manual_token` (browser login required)
+**Auth type:** `browser_payload` — sync runs **only via the DWMP Chrome extension**.
 
-PostNL uses Akamai Identity Cloud with no public API registration. Tokens must be captured from the browser after logging in.
+PostNL signs you in on `login.postnl.nl` (Auth0). The extension fills the
+stored username and password there, reads the access token from the
+`jouw.postnl.nl` session, fetches your shipments through PostNL's GraphQL API
+and pushes them to DWMP.
 
-**Steps:**
-
-1. Open https://jouw.postnl.nl/account/mijn-pakketten in your browser
-2. Log in with your PostNL account
-3. Open DevTools (F12) > **Application** tab > **Session Storage** > `jouw.postnl.nl`
-4. Find the key `akamai:1e450c3d-5bbb-4f34-9264-dd51fa9fd066:oidc-tokens`
-5. Copy the `access_token` and `refresh_token` values
-6. Connect:
-
-```bash
-curl -X POST https://dwmp.madebysteven.nl/api/v1/accounts/token \
-  -H "Content-Type: application/json" \
-  -d '{
-    "carrier": "postnl",
-    "access_token": "<paste access_token>",
-    "refresh_token": "<paste refresh_token>"
-  }'
-```
-
-7. Sync your packages:
-
-```bash
-curl -X POST https://dwmp.madebysteven.nl/api/v1/accounts/<id>/sync
-```
-
-**API:** GraphQL at `jouw.postnl.nl/account/api/graphql` — returns all tracked shipments (sent and received).
-
-**Token lifetime:** Short-lived (~5 min). The refresh token can extend the session. If sync fails with `auth_failed`, repeat the browser login.
+**How to connect:** add a PostNL account with your username and password on
+`/accounts`, then enable auto-sync for it in the extension popup.
 
 ### DHL
 

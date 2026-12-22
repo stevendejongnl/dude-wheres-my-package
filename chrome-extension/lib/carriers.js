@@ -44,9 +44,9 @@ export const CARRIER_SYNC_URLS = {
     parcels: "https://www.dpdgroup.com/nl/mydpd/my-parcels/incoming",
   },
   postnl: {
-    // Use triggerlogin so an existing CDC session auto-redirects server-side
+    // Use triggerlogin so an existing login session auto-redirects server-side
     // to jouw.postnl.nl/account/login?code=... without any JavaScript or
-    // Akamai challenge. The CDC form only needs to render when the session
+    // Akamai challenge. The login form only needs to render when the session
     // has truly expired — we do NOT pre-clear the session so that most cycles
     // succeed silently via SSO. See CARRIER_AUTH_CLEAR: postnl is omitted
     // intentionally.
@@ -72,9 +72,9 @@ export const CARRIER_AUTH_CLEAR = {
     cookieDomain: "dpdgroup.com",
     storageOrigins: ["https://www.dpdgroup.com", "https://login.dpdgroup.com"],
   },
-  // postnl intentionally omitted: we rely on the existing CDC session for
+  // postnl intentionally omitted: we rely on the existing login session for
   // silent SSO via triggerlogin. Clearing cookies would invalidate the
-  // session and force a CDC form render that Akamai blocks in automated tabs.
+  // session and force a login form render that Akamai blocks in automated tabs.
 };
 
 // URL patterns that indicate a carrier login page (not yet authenticated).

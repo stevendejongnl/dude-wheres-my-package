@@ -16,6 +16,7 @@ import {
 } from "./lib/carriers.js";
 import { waitForChallenge } from "./lib/cloudflare.js";
 import { log } from "./lib/logger.js";
+import { detectPostNLForm, fillPostNLForm, POSTNL_SELECTORS } from "./lib/postnl-login.js";
 
 const DEFAULT_SYNC_INTERVAL_MIN = 60;
 const RENDER_WAIT_MS = 5_000;
@@ -324,9 +325,9 @@ async function syncCarrierViaTab(account, opts = {}) {
     if (account.carrier === "postnl") {
       log.info("postnl", "stage", { stage: "token-loop-start" });
       // We navigate to triggerlogin which server-side redirects to
-      // jouw.postnl.nl/account/login?code=... when the CDC session is valid,
+      // jouw.postnl.nl/account/login?code=... when the login session is valid,
       // setting poa.auth.access_token in sessionStorage after the OAuth callback.
-      // If the CDC session has expired, the redirect goes to login.postnl.nl
+      // If the login session has expired, the redirect goes to login.postnl.nl
       // instead — isCarrierLoginPage catches that and runs handleCarrierLogin.
       let loginHandled = onLogin;
       let accessToken = null;
@@ -338,7 +339,7 @@ async function syncCarrierViaTab(account, opts = {}) {
 
         // Kasm and some environments block the triggerlogin → login.postnl.nl redirect.
         // If we're still on triggerlogin after 12s with empty sessionStorage, navigate
-        // directly to login.postnl.nl which will render the CDC form without relying
+        // directly to login.postnl.nl which will render the login form without relying
         // on the server-side redirect mechanism.
         if (tabUrl.includes("triggerlogin") && Date.now() > triggerloginFallbackAt) {
           log.info("postnl", "triggerlogin redirect stalled — navigating directly to login page");
@@ -705,13 +706,6 @@ async function hasLoginForm(tabId) {
       func: () => {
         // Fast path: Amazon's login forms have stable IDs on the <form>.
         if (document.querySelector("#ap_login_form, form#signIn")) return true;
-        // PostNL Capture (CDC) screenset — present on triggerlogin and login.postnl.nl.
-        if (
-          document.querySelector(
-            "#capture_signIn_signInEmailAddress, [data-capturefield='signInEmailAddress']",
-          )
-        )
-          return true;
         const u = document.querySelector(
           "#username, #ap_email, #ap_email_login, input[name='username'], input[name='email']",
         );
@@ -983,16 +977,11 @@ function isCarrierLoginPage(carrier, url) {
 }
 
 /**
- * Poll until the PostNL CDC login form has rendered in the tab.
- * Returns "email" when the email field is present, "password-only" when only
- * the password field is visible (remembered-email flow), or null on timeout.
+ * Poll until the PostNL login form has rendered in the tab.
+ * Returns "both", "email" (two-step flow), "password-only" (remembered
+ * email), or null on timeout.
  */
 async function waitForPostNLLoginForm(tabId, maxMs = 15_000) {
-  // Wait for the SAP CDC (Gigya) screenset to render the login form.
-  // The page always has hidden 2FA inputs (type=text) — only match the
-  // CDC-specific selectors to avoid false positives.
-  // Returns "both" when single-step (email + password visible simultaneously),
-  // "email" when only email visible (two-step flow), "password-only", or null.
   log.debug("login", "Waiting for PostNL login form", { tabId });
   const deadline = Date.now() + maxMs;
   let emailFoundAt = null;
@@ -1001,18 +990,8 @@ async function waitForPostNLLoginForm(tabId, maxMs = 15_000) {
     try {
       const result = await chrome.scripting.executeScript({
         target: { tabId },
-        func: () => {
-          const emailEl =
-            document.querySelector("#capture_signIn_signInEmailAddress") ||
-            document.querySelector("[data-capturefield='signInEmailAddress']");
-          const passEl =
-            document.querySelector("#capture_signIn_currentPassword") ||
-            document.querySelector("input[type='password']");
-          if (emailEl && passEl) return "both";
-          if (emailEl) return "email";
-          if (passEl && passEl.offsetParent !== null) return "password-only";
-          return null;
-        },
+        func: detectPostNLForm,
+        args: [POSTNL_SELECTORS],
       });
       const layout = result?.[0]?.result;
       if (layout === "both" || layout === "password-only") return layout;
@@ -1047,50 +1026,20 @@ async function waitForPostNLLoginForm(tabId, maxMs = 15_000) {
 }
 
 async function handlePostNLLogin(tabId, username, password) {
-  // PostNL uses SAP CDC (Capture/Gigya) screensets. The live form shows both
-  // the email field (#capture_signIn_signInEmailAddress) and the password
-  // field (#capture_signIn_currentPassword) simultaneously — single-step.
+  // Auth0 universal login: email and password on one page.
   //
-  // The screenset renders asynchronously after URL stabilisation — wait for
+  // The form renders asynchronously after URL stabilisation — wait for
   // either field to appear before attempting to fill.
   const formLayout = await waitForPostNLLoginForm(tabId);
   log.info("login", `PostNL login form layout: ${formLayout ?? "not found"}`, { tabId });
   if (!formLayout) return false;
 
-  const fillAndSubmit = (email, pass) => {
-    const emailEl =
-      document.querySelector("#capture_signIn_signInEmailAddress") ||
-      document.querySelector("[data-capturefield='signInEmailAddress']");
-    const passEl =
-      document.querySelector("#capture_signIn_currentPassword") ||
-      document.querySelector("input[type='password']");
-    if (emailEl) {
-      emailEl.value = email;
-      emailEl.dispatchEvent(new Event("input", { bubbles: true }));
-      emailEl.dispatchEvent(new Event("change", { bubbles: true }));
-      emailEl.dispatchEvent(new Event("blur", { bubbles: true }));
-    }
-    if (passEl) {
-      passEl.value = pass;
-      passEl.dispatchEvent(new Event("input", { bubbles: true }));
-      passEl.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    const btn =
-      document.querySelector("button[type='submit']") ||
-      document.querySelector("input[type='submit']");
-    if (btn) btn.click();
-    const allInputs = Array.from(document.querySelectorAll("input")).map(
-      (el) => ({ id: el.id, type: el.type, dataCap: el.getAttribute("data-capturefield"), visible: el.offsetParent !== null })
-    );
-    return { hasEmail: !!emailEl, hasPassword: !!passEl, allInputs };
-  };
-
   const [{ result: fields }] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: fillAndSubmit,
-    args: [username, password],
+    func: fillPostNLForm,
+    args: [username, password, POSTNL_SELECTORS],
   });
-  log.info("login", "PostNL: fillAndSubmit result", { hasEmail: fields?.hasEmail, hasPassword: fields?.hasPassword, inputs: fields?.allInputs });
+  log.info("login", "PostNL: fillAndSubmit result", fields ?? {});
 
   if (!fields?.hasPassword && formLayout !== "both") {
     // Email-only step — wait for the password field to appear and submit again.
@@ -1100,21 +1049,8 @@ async function handlePostNLLogin(tabId, username, password) {
     if (isCarrierLoginPage("postnl", mid.url)) {
       await chrome.scripting.executeScript({
         target: { tabId },
-        func: (pass) => {
-          const passEl =
-            document.querySelector("#capture_signIn_currentPassword") ||
-            document.querySelector("input[type='password']");
-          if (passEl) {
-            passEl.value = pass;
-            passEl.dispatchEvent(new Event("input", { bubbles: true }));
-            passEl.dispatchEvent(new Event("change", { bubbles: true }));
-            const btn =
-              document.querySelector("button[type='submit']") ||
-              document.querySelector("input[type='submit']");
-            if (btn) btn.click();
-          }
-        },
-        args: [password],
+        func: fillPostNLForm,
+        args: [username, password, POSTNL_SELECTORS],
       });
     }
   }
