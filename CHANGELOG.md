@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.74.1 (2026-12-22)
+
+### Bug Fixes
+
+- Alert on a Cloudflare challenge only when it does not clear
+  ([`85adec3`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/85adec3650fd278d4537404ea205540c8c4a5f1a))
+
+
 ## v1.74.0 (2026-11-19)
 
 ### Features
