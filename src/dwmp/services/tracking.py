@@ -205,13 +205,13 @@ class TrackingService:
         return True
 
     def has_public_track(self, package: dict) -> bool:
-        """``False`` for parcels of a browser-push account: the extension
-        updates them, and the carrier blocks the server-side lookup."""
+        """``False`` for account parcels of a carrier that blocks the
+        server-side lookup: the extension updates those."""
         carrier = self._carriers.get(package["carrier"])
         return not (
             package.get("account_id")
             and carrier is not None
-            and carrier.auth_type == AuthType.BROWSER_PUSH
+            and carrier.public_track_blocked
         )
 
     # --- Account management ---

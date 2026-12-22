@@ -109,6 +109,7 @@ def _is_error_page(html: str) -> bool:
 class DPD(CarrierBase):
     name = "dpd"
     auth_type = AuthType.BROWSER_PUSH
+    public_track_blocked = True
 
     def __init__(self, http_client: httpx.AsyncClient | None = None) -> None:
         self._client = http_client

@@ -139,6 +139,10 @@ class AuthTokens:
 
 
 class CarrierBase(ABC):
+
+    # ``True`` when the carrier blocks server-side lookups, so parcels of an
+    # account are left to the browser extension.
+    public_track_blocked: bool = False
     name: str
     auth_type: AuthType
 

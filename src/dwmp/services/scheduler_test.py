@@ -575,10 +575,10 @@ async def test_alert_stale_syncs_sends_one_message_per_stale_account(tmp_path):
 
 
 class BlockedCarrier(StubCarrier):
-    auth_type = AuthType.BROWSER_PUSH
+    public_track_blocked = True
 
 
-async def test_poll_skips_public_track_for_browser_push_account_packages(tmp_path):
+async def test_poll_skips_public_track_for_blocked_carrier_account_packages(tmp_path):
     repo = PackageRepository(db_path=tmp_path / "test.db")
     await repo.init()
     account_id = await repo.add_account("stub", "browser_push", tokens={})
