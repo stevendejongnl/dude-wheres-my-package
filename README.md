@@ -109,6 +109,9 @@ the parcels page with Cloudflare. Every server-side workaround we tried
 Cloudflare binds `cf_clearance` to the TLS fingerprint of the issuing browser,
 so cookies captured elsewhere don't replay from the DWMP pod's IP.
 
+The extension waits up to 3 minutes for a Cloudflare check to clear. You get an
+alert only when it does not, and at most once until the next successful sync.
+
 **How to connect:**
 
 1. Install the [DWMP Chrome extension](https://github.com/stevendejongnl/dude-wheres-my-package/releases/latest).

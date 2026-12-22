@@ -821,3 +821,17 @@ async def test_sync_bare_order_id_reconciles_with_shipment_row(repo):
     assert packages[0]["current_status"] == "delivered"
     full = await service.get_package(canonical_id)
     assert full["events"] == []
+
+
+async def test_cloudflare_alert_repeats_only_after_a_successful_sync(
+    service: TrackingService, repo,
+):
+    account_id = await repo.add_account("dpd", "browser_push", tokens={})
+
+    assert await service.notify_cloudflare_challenge("dpd") is True
+    assert await service.notify_cloudflare_challenge("dpd") is False
+
+    await repo.update_account_last_synced(account_id)
+
+    assert await service.notify_cloudflare_challenge("dpd") is True
+    assert await service.notify_cloudflare_challenge("dpd") is False

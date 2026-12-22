@@ -14,6 +14,7 @@ import {
   CARRIER_SYNC_URLS,
   detectCarrier,
 } from "./lib/carriers.js";
+import { waitForChallenge } from "./lib/cloudflare.js";
 import { log } from "./lib/logger.js";
 
 const DEFAULT_SYNC_INTERVAL_MIN = 60;
@@ -455,17 +456,19 @@ async function syncCarrierViaTab(account, opts = {}) {
     }
     log.debug("sync", `${account.carrier}: captured HTML`, { htmlBytes: html.length });
 
-    // Detect Cloudflare challenge page — surface the tab, notify the user,
-    // then wait up to 3 minutes for them to solve it before resuming.
+    // Detect Cloudflare challenge page — surface the tab and wait up to
+    // 3 minutes for it to clear. Notify only when it does not.
     if (isCloudflareChallenge(html)) {
       log.warn("sync", `${account.carrier}: Cloudflare challenge detected`);
       await chrome.tabs.update(tabId, { active: true });
       const closeTabAfterChallenge = shouldCloseTab;
       shouldCloseTab = false;
-      notifyCloudflareChallenge(account.carrier);
       await storeSyncResult(account.id, false, "Cloudflare challenge — solve in the tab to continue");
 
-      const solved = await waitForCloudflareSolve(tabId, 3 * 60 * 1000);
+      const solved = await waitForChallenge({
+        waitForSolve: () => waitForCloudflareSolve(tabId, 3 * 60 * 1000),
+        alert: () => notifyCloudflareChallenge(account.carrier),
+      });
       if (!solved) {
         log.warn("sync", `${account.carrier}: Cloudflare challenge not solved within timeout`);
         await storeSyncResult(account.id, false, "Cloudflare challenge timed out — sync skipped");
@@ -906,12 +909,12 @@ function notifyCloudflareChallenge(carrier) {
     type: "basic",
     iconUrl: "icons/icon-48.png",
     title: "Action required — DWMP",
-    message: `${carrier.toUpperCase()} needs a Cloudflare check. Click the tab and solve it to continue syncing.`,
+    message: `${carrier.toUpperCase()} Cloudflare check did not clear within 3 minutes. Sync skipped.`,
     priority: 2,
   });
   // The extension runs headless in Kasm — nobody sees the popup above.
   // Forward to the backend, which relays to Telegram.
-  // ponytail: fires once per sync attempt (max 1/interval per carrier); dedup server-side if it spams.
+  // The server suppresses repeats until the next successful sync.
   alertCloudflare(carrier).catch(() => {});
 }
 

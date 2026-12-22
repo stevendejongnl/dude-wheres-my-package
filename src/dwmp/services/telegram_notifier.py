@@ -97,7 +97,7 @@ class TelegramNotifier:
             "<b>🤖 Cloudflare challenge</b>\n\n"
             f"<b>Carrier:</b> {_escape_html(carrier.upper())}\n"
             f"<b>Timestamp:</b> {timestamp}\n\n"
-            "Open the Kasm browser and solve the check to resume syncing."
+            "The check did not clear within 3 minutes. Check the Kasm browser."
         )
         await self._send(message)
 
