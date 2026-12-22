@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.75.0 (2026-12-22)
+
+### Features
+
+- Alert when a carrier account stops syncing
+  ([`95232c9`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/95232c92f6d0f3b854a9ebf7fb05c7b2a9b64d90))
+
+
 ## v1.74.3 (2026-12-22)
 
 ### Bug Fixes
