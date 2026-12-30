@@ -70,6 +70,11 @@ def test_gofo_returns_tracking_url_with_pod_code():
     )
 
 
+def test_dynalogic_returns_the_track_page_of_the_order():
+    url = public_tracking_url("dynalogic", "2270115727")
+    assert url == "https://track.mydynalogic.eu/track/login?ordernumber=2270115727&_lang=nl"
+
+
 def test_amazon_returns_none():
     assert public_tracking_url("amazon", "123-456-789") is None
 

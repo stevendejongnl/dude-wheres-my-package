@@ -1,4 +1,5 @@
 from dwmp.carriers.dpd import DPD_PARCELS_URL
+from dwmp.carriers.dynalogic import tracking_page_url
 
 _TEMPLATES: dict[str, str] = {
     "dpd": DPD_PARCELS_URL + "?parcelNumber={tn}",
@@ -53,6 +54,9 @@ def public_tracking_url(
         if postal_code:
             return _GOFO_DEEP.format(tn=tracking_number, postal_code=postal_code)
         return _GOFO_ROOT.format(tn=tracking_number)
+
+    if carrier == "dynalogic":
+        return tracking_page_url(tracking_number)
 
     template = _TEMPLATES.get(carrier)
     if template is None:

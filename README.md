@@ -175,6 +175,25 @@ curl -X POST https://dwmp.madebysteven.nl/api/v1/packages/<id>/refresh
 
 **Note:** Trunkrs account sync is not supported. Parcels are tracked individually.
 
+### Dynalogic
+
+**Auth type:** public tracking, no account and no postal code.
+
+Dynalogic delivers large items by appointment (a delivery window, not a carrier tracking number). Use the order number from the delivery mail as the tracking number:
+
+```bash
+curl -X POST https://dwmp.madebysteven.nl/api/v1/packages \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tracking_number": "<your Dynalogic order number>",
+    "carrier": "dynalogic"
+  }'
+```
+
+**API:** dwmp calls the JSON API behind `track.mydynalogic.eu` (`/api/transportorder/partial/ordernumber/<number>`). It needs no login, but it answers 403 unless the request has a browser user agent and a `Referer` that is the track page. The status comes from the active step of four, and the delivery window ("7 januari tussen 8:00 en 22:00") fills the estimated delivery and its end. Step 1 is confirmed against live data; steps 2 to 4 follow the order of the site.
+
+**Note:** The site shows no scan times, so the one event has no real timestamp. Dynalogic account sync is not supported.
+
 ### Cainiao (AliExpress + China → Europe parcels)
 
 **Auth type:** public tracking — no account needed.
