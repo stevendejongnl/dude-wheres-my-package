@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.77.0 (2026-12-30)
+
+### Features
+
+- Add the Dynalogic carrier
+  ([`dd75a21`](https://github.com/stevendejongnl/dude-wheres-my-package/commit/dd75a21fea2afe26e858a002bb696bb32ad960a2))
+
+
 ## v1.76.2 (2026-12-22)
 
 ### Bug Fixes
